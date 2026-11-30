@@ -288,6 +288,19 @@ select[disabled] { opacity: .45; cursor: not-allowed; }
 .brand-tag.hanarose { background: var(--teal-soft); color: #177373; }
 .area-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 26px; }
 
+/* ------------------------------------------------------------- tenure */
+.tenure-list { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.tenure-row { padding: 2px 0; }
+.tenure-row .bar-value { font-size: 12px; }
+.tenure-more { margin-top: 12px; }
+.tenure-more .btn { height: 32px; font-size: 11px; }
+.tenure-note { margin: 10px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.tenure-note strong { color: var(--ink-2); }
+.tenure-note em { font-style: normal; color: var(--ink-2); }
+.tenure-legend { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; white-space: nowrap; }
+.tenure-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; }
+.tenure-legend i:not(:first-child) { margin-left: 8px; }
+
 /* ---------------------------------------------------------- monthly pies */
 .pie-head { align-items: center; }
 .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9fc; }
@@ -444,6 +457,18 @@ tbody td.barang { font-weight: 600; color: var(--ink); max-width: 320px; }
 }
 .heat-cell:hover { transform: scale(1.03); box-shadow: 0 4px 12px rgba(20, 40, 70, .14); }
 .heat-total { font-weight: 800; color: var(--ink); white-space: nowrap; }
+.heatmap-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.btn-compact { height: 30px; padding: 0 10px; font-size: 10.5px; }
+.btn-compact[aria-pressed="true"] {
+  background: var(--teal-soft); border-color: #b8deda; color: #177373;
+}
+.heat-grand th, .heat-grand .heat-grand-cell {
+  background: #eaf4f3; color: #165f5d; font-weight: 800;
+  border-top: 1px solid #cfe4e1;
+}
+.heat-grand th { text-align: left; font-size: 10px; letter-spacing: .4px; }
+.heat-grand .heat-grand-cell { border-radius: 7px; padding: 10px 8px !important; white-space: nowrap; font-size: 10.5px; }
+.heat-grand .heat-grand-all { background: #d6ece9; color: #124f4d; }
 .heat-legend { display: inline-flex; gap: 2px; }
 .heat-legend i { width: 16px; height: 9px; border-radius: 2px; display: inline-block; }
 .heat-legend i:nth-child(1) { background: rgba(46,156,156,.1); }
@@ -521,6 +546,7 @@ tbody td.barang { font-weight: 600; color: var(--ink); max-width: 320px; }
 
   /* grafik tren: digeser, bukan dipampatkan sampai label bertumpukan */
   .trend-wrap, .heatmap-wrap, .table-wrap { -webkit-overflow-scrolling: touch; }
+  .heatmap-tools { width: 100%; justify-content: flex-start; }
   .trend-wrap { overflow-x: auto; padding-bottom: 4px; }
   .trend-svg { width: 680px; min-width: 680px; height: auto; }
   .legend-line { gap: 8px 14px; }
@@ -536,6 +562,11 @@ tbody td.barang { font-weight: 600; color: var(--ink); max-width: 320px; }
   .heat-table thead th:first-child, .heat-table tbody th { box-shadow: 1px 0 0 var(--line); }
   .table-wrap table thead th:first-child { background: #f7f9fc; z-index: 3; }
   .table-wrap table tbody td:first-child { box-shadow: 1px 0 0 var(--line); }
+
+  /* durasi bergabung */
+  .tenure-list { max-height: none; overflow: visible; padding-right: 0; }
+  .tenure-note { font-size: 10px; }
+  .tenure-legend { display: flex; margin-left: 0; margin-top: 5px; }
 
   /* komposisi brand */
   .brand-body { gap: 16px; }

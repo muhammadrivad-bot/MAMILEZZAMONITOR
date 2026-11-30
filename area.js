@@ -11,17 +11,20 @@
   const el = {
     month: $('month-filter'), brand: $('brand-filter'), area: $('area-filter'),
     chips: $('active-chips'), kpis: $('kpi-grid'), ranking: $('area-ranking'),
-    rankingTotal: $('ranking-total'), heatmap: $('heatmap'), trend: $('area-trend'),
+    rankingTotal: $('ranking-total'), heatmap: $('heatmap'), heatTotalBtn: $('heat-total-btn'),
+    trend: $('area-trend'),
     trendSub: $('trend-sub'), brandChart: $('area-brand'), brandSub: $('brand-sub'),
     products: $('area-products'), productTitle: $('product-title'), productSub: $('product-sub'),
     mamis: $('area-mamis'), mamiTitle: $('mami-title'), mamiSub: $('mami-sub'),
+    tenureSub: $('tenure-sub'), tenureSummary: $('tenure-summary'),
+    tenureList: $('tenure-list'), tenureMore: $('tenure-more'), tenureNote: $('tenure-note'),
     tableBody: $('table-body'), tableCaption: $('table-caption'),
     period: $('period-label'), last: $('last-update'),
     badge: $('sync-badge'), badgeText: $('sync-text'), refresh: $('refresh-btn'),
     footer: $('footer-meta'), tooltip: $('tooltip')
   };
 
-  const state = { month: '', brand: '', area: '' };
+  const state = { month: '', brand: '', area: '', tenureAll: false, grandTotal: true };
   let DATA = null;
   let lastDataSignature = '';
 
@@ -78,6 +81,7 @@
   function fallbackFromSheet(D) {
     return {
       meta: D.meta, areas: D.areas, months: D.months, sales: D.sales,
+      dates: D.dates,
       dateMonths: D.dates.map((d) => D.monthIndex[d.monthKey]),
       productNames: D.products.map((p) => p.name),
       productBrands: D.products.map((p) => p.brand),
@@ -169,6 +173,45 @@
              byAreaBrand, total, qty };
   }
 
+  /* ------------------------------------------------------------- tenure */
+  // Tanggal join tidak ada di sheet → transaksi pertama tiap Mami dipakai
+  // sebagai proxy. Durasi diukur sampai meta.dateMax (tanggal data terakhir),
+  // jadi angka tidak berubah sendiri walau snapshot belum di-refresh.
+  function tenureInfo() {
+    if (DATA._tenure) return DATA._tenure;
+    const first = new Array(DATA.mamiNames.length).fill(null);
+    DATA.sales.forEach((r) => {
+      let key = null;
+      if (DATA.dates && DATA.dates[r[0]]) {
+        key = DATA.dates[r[0]].key;
+      } else if (DATA.dateMonths) {
+        // API lama tanpa array dates: pakai awal bulan transaksi pertama.
+        const m = DATA.months[DATA.dateMonths[r[0]]];
+        if (m && /^\d{4}-\d{2}$/.test(m.key || '')) key = m.key + '-01';
+      }
+      if (key && (!first[r[3]] || key < first[r[3]])) first[r[3]] = key;
+    });
+    const asOf = DATA.meta.dateMax || new Date().toISOString().slice(0, 10);
+    const ref = new Date(asOf + 'T00:00:00').getTime();
+    const map = new Map();
+    first.forEach((key, i) => {
+      if (!key) return;
+      const t = new Date(key + 'T00:00:00').getTime();
+      map.set(i, { first: key, days: Math.max(0, Math.round((ref - t) / 86400000)) });
+    });
+    DATA._tenure = map;
+    return map;
+  }
+  function tenureTone(days) {
+    return days < 90 ? '#e0a130' : days <= 365 ? '#2e9c9c' : '#25a879';
+  }
+
+  function syncHeatTotalButton() {
+    el.heatTotalBtn.textContent = state.grandTotal
+      ? 'Σ Sembunyikan grand total' : 'Σ Tampilkan grand total';
+    el.heatTotalBtn.setAttribute('aria-pressed', String(state.grandTotal));
+  }
+
   /* ------------------------------------------------------------ controls */
   function initControls() {
     DATA.months.forEach((m, i) => el.month.appendChild(new Option(m.label, String(i))));
@@ -176,6 +219,12 @@
 
     [['month', el.month], ['brand', el.brand], ['area', el.area]].forEach(([key, node]) => {
       node.addEventListener('change', () => { state[key] = node.value; syncControls(); renderAll(); });
+    });
+    syncHeatTotalButton();
+    el.heatTotalBtn.addEventListener('click', () => {
+      state.grandTotal = !state.grandTotal;
+      syncHeatTotalButton();
+      renderAll();
     });
     $('reset-btn').addEventListener('click', () => {
       Object.assign(state, { month: '', brand: '', area: '' });
@@ -302,6 +351,25 @@
       });
       html += '<td class="num heat-total">' + rp(a.value) + '</td></tr>';
     });
+    if (state.grandTotal) {
+      const byMonth = new Map();
+      agg.byAreaMonth.forEach((v, key) => {
+        const mi = +key.split('|')[1];
+        const acc = byMonth.get(mi) || { value: 0, qty: 0, count: 0 };
+        acc.value += v.value; acc.qty += v.qty; acc.count += v.count;
+        byMonth.set(mi, acc);
+      });
+      html += '<tr class="heat-grand"><th>GRAND TOTAL</th>';
+      months.forEach((m) => {
+        const v = byMonth.get(DATA.months.indexOf(m)) || { value: 0, qty: 0, count: 0 };
+        const tip = '<strong>Grand total · ' + m.label + '</strong><span>' +
+          (v.value ? rp(v.value) + '<br>' + fmt(v.qty) + ' pcs · ' + fmt(v.count) + ' transaksi'
+                   : 'Tidak ada transaksi') + '</span>';
+        html += '<td class="num heat-grand-cell" data-tip="' + esc(tip) + '">' +
+          (v.value ? shortRp(v.value) : '–') + '</td>';
+      });
+      html += '<td class="num heat-grand-cell heat-grand-all">' + rp(agg.total) + '</td></tr>';
+    }
     html += '</tbody></table>';
     el.heatmap.innerHTML = html;
   }
@@ -422,7 +490,7 @@
     el.productTitle.textContent = 'Top Nama Barang';
     el.productSub.textContent = 'Produk dengan omzet tertinggi — ' + scope + '.';
     el.mamiTitle.textContent = 'Top Mami Lezza';
-    el.mamiSub.textContent = 'Mami dengan omzet tertinggi — ' + scope + '.';
+    el.mamiSub.textContent = 'Mami dengan omzet tertinggi — ' + scope + '. Durasi bergabung ada di bawah tiap bar.';
     const maxP = agg.byProduct.length ? agg.byProduct[0].value : 0;
     el.products.innerHTML = agg.byProduct.length ? agg.byProduct.slice(0, 8).map((x) => {
       const name = DATA.productNames[x.key], brand = DATA.productBrands[x.key];
@@ -434,12 +502,65 @@
     }).join('') : '<p class="empty-pie">Tidak ada data.</p>';
 
     const maxM = agg.byMami.length ? agg.byMami[0].value : 0;
-    el.mamis.innerHTML = agg.byMami.length ? agg.byMami.slice(0, 8).map((x) =>
-      barRow({ name: DATA.mamiNames[x.key], label: esc(DATA.mamiNames[x.key]),
+    const tenure = tenureInfo();
+    el.mamis.innerHTML = agg.byMami.length ? agg.byMami.slice(0, 8).map((x) => {
+      const tm = tenure.get(x.key);
+      return barRow({ name: DATA.mamiNames[x.key], label: esc(DATA.mamiNames[x.key]),
         width: Math.max(2, x.value / maxM * 100), color: '#2e9c9c',
-        value: shortRp(x.value), sub: fmt(x.qty) + ' pcs',
-        tip: rp(x.value) + '<br>' + fmt(x.qty) + ' pcs · ' + fmt(x.count) + ' transaksi' })
-    ).join('') : '<p class="empty-pie">Tidak ada data.</p>';
+        value: shortRp(x.value),
+        sub: fmt(x.qty) + ' pcs' + (tm ? ' · ' + fmt(tm.days) + ' hari' : ''),
+        tip: rp(x.value) + '<br>' + fmt(x.qty) + ' pcs · ' + fmt(x.count) + ' transaksi' +
+          (tm ? '<br>Bergabung (proxy): ' + dateLabel(tm.first) + ' · ' + fmt(tm.days) + ' hari' : '') });
+    }).join('') : '<p class="empty-pie">Tidak ada data.</p>';
+  }
+
+  function renderTenure(agg) {
+    const t = tenureInfo();
+    const valueOf = new Map(agg.byMami.map((x) => [x.key, x.value]));
+    const ids = agg.byMami.map((x) => x.key).filter((i) => t.has(i))
+      .sort((a, b) => t.get(b).days - t.get(a).days || t.get(a).first.localeCompare(t.get(b).first));
+
+    const scope = state.area ? DATA.areas[+state.area] : 'Semua Area';
+    el.tenureSub.textContent = 'Mami aktif pada filter ini (' + scope + ') — diurutkan dari yang paling lama bergabung.';
+    if (!ids.length) {
+      el.tenureSummary.textContent = '';
+      el.tenureList.innerHTML = '<p class="empty-pie">Tidak ada data untuk filter ini.</p>';
+      el.tenureMore.innerHTML = '';
+      el.tenureNote.textContent = '';
+      return;
+    }
+
+    const days = ids.map((i) => t.get(i).days);
+    const avg = Math.round(days.reduce((a, b) => a + b, 0) / days.length);
+    el.tenureSummary.innerHTML = 'Rata-rata <strong>' + fmt(avg) + ' hari</strong> · tertua <strong>' +
+      fmt(days[0]) + ' hari</strong> · terbaru <strong>' + fmt(days[days.length - 1]) + ' hari</strong>';
+
+    const shown = state.tenureAll ? ids : ids.slice(0, 12);
+    const maxDays = days[0] || 1;
+    el.tenureList.innerHTML = shown.map((i) => {
+      const info = t.get(i), name = DATA.mamiNames[i];
+      const tone = tenureTone(info.days);
+      const tip = '<strong>' + esc(name) + '</strong><span>Mulai (proxy): ' + dateLabel(info.first) +
+        '<br>Durasi: ' + fmt(info.days) + ' hari<br>Omzet: ' + rp(valueOf.get(i) || 0) + '</span>';
+      return '<div class="bar-row tenure-row" data-tip="' + esc(tip) + '">' +
+        '<div class="bar-name">' + esc(name) + '</div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(2, info.days / maxDays * 100) +
+        '%;--bar-color:' + tone + '"></div></div>' +
+        '<div class="bar-value">' + fmt(info.days) + ' hari<small>sejak ' + dateLabel(info.first) + '</small></div></div>';
+    }).join('');
+
+    el.tenureMore.innerHTML = ids.length > 12
+      ? '<button type="button" id="tenure-more-btn" class="btn btn-ghost">' +
+        (state.tenureAll ? '↑ Tampilkan 12 teratas' : '↓ Lihat semua ' + fmt(ids.length) + ' Mami') + '</button>'
+      : '';
+    const more = $('tenure-more-btn');
+    if (more) more.addEventListener('click', () => { state.tenureAll = !state.tenureAll; renderTenure(agg); });
+
+    el.tenureNote.innerHTML = 'Tanggal bergabung diproksikan dari <strong>transaksi pertama</strong> tiap Mami ' +
+      '(sheet tidak memiliki kolom <em>join date</em>). Durasi dihitung sampai <strong>' +
+      dateLabel(DATA.meta.dateMax) + '</strong>, yaitu tanggal data terakhir. ' +
+      '<span class="tenure-legend"><i style="background:#e0a130"></i>&lt;90 hari ' +
+      '<i style="background:#2e9c9c"></i>90–365 hari <i style="background:#25a879"></i>&gt;365 hari</span>';
   }
 
   function renderTable(agg) {
@@ -462,7 +583,7 @@
     if (!DATA) return;
     const agg = accumulate();
     renderKPIs(agg); renderRanking(agg); renderHeatmap(agg); renderTrend(agg);
-    renderBrand(agg); renderTopLists(agg); renderTable(agg);
+    renderBrand(agg); renderTopLists(agg); renderTenure(agg); renderTable(agg);
   }
 
   async function init() {
