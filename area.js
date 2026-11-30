@@ -207,6 +207,7 @@
   }
 
   function syncHeatTotalButton() {
+    if (!el.heatTotalBtn) return;
     el.heatTotalBtn.textContent = state.grandTotal
       ? 'Σ Sembunyikan grand total' : 'Σ Tampilkan grand total';
     el.heatTotalBtn.setAttribute('aria-pressed', String(state.grandTotal));
@@ -221,7 +222,7 @@
       node.addEventListener('change', () => { state[key] = node.value; syncControls(); renderAll(); });
     });
     syncHeatTotalButton();
-    el.heatTotalBtn.addEventListener('click', () => {
+    if (el.heatTotalBtn) el.heatTotalBtn.addEventListener('click', () => {
       state.grandTotal = !state.grandTotal;
       syncHeatTotalButton();
       renderAll();
@@ -515,6 +516,7 @@
   }
 
   function renderTenure(agg) {
+    if (!el.tenureList) return;
     const t = tenureInfo();
     const valueOf = new Map(agg.byMami.map((x) => [x.key, x.value]));
     const ids = agg.byMami.map((x) => x.key).filter((i) => t.has(i))

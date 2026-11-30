@@ -58,10 +58,13 @@
       <div id="area-ranking" class="chart-body area-ranking"></div>
     </section>
 
-    <section class="panel chart-panel">
+    <section class="panel chart-panel" id="heatmap-panel">
       <div class="panel-head">
         <div><h2>Matriks Omzet Area × Bulan</h2><p>Warna lebih gelap = omzet lebih besar. Arahkan kursor untuk nilai pastinya.</p></div>
-        <div class="legend-inline"><span class="heat-legend"><i></i><i></i><i></i><i></i><i></i></span> rendah → tinggi</div>
+        <div class="heatmap-tools">
+          <button type="button" id="heat-total-btn" class="btn btn-ghost btn-compact" aria-pressed="true">Σ Sembunyikan grand total</button>
+          <span class="legend-inline"><span class="heat-legend"><i></i><i></i><i></i><i></i><i></i></span> rendah → tinggi</span>
+        </div>
       </div>
       <div id="heatmap" class="heatmap-wrap"></div>
       <p class="scroll-hint">↔ Geser tabel ke samping untuk melihat semua bulan</p>
@@ -92,6 +95,19 @@
         <div class="panel-head"><div><h2 id="mami-title">Top Mami Lezza</h2><p id="mami-sub">Mami dengan omzet tertinggi.</p></div></div>
         <div id="area-mamis" class="chart-body bars-body"></div>
       </article>
+    </section>
+
+    <section class="panel chart-panel" id="tenure-panel">
+      <div class="panel-head">
+        <div>
+          <h2>Durasi Bergabung Mami Lezza</h2>
+          <p id="tenure-sub">Lama bergabung dalam hari, diukur sampai tanggal data terakhir.</p>
+        </div>
+        <div id="tenure-summary" class="legend-inline"></div>
+      </div>
+      <div id="tenure-list" class="bars-body tenure-list"></div>
+      <div id="tenure-more" class="tenure-more"></div>
+      <p id="tenure-note" class="tenure-note"></p>
     </section>
 
     <section class="panel table-panel">
