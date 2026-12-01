@@ -60,7 +60,8 @@ def fetch_csv(fallback: bool = True) -> str:
         # Keep a compressed snapshot so the dashboard data stays reproducible.
         import gzip
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_bytes(gzip.compress(raw, compresslevel=6))
+        # mtime=0 keeps the snapshot byte-for-byte identical when data is unchanged.
+        CACHE.write_bytes(gzip.compress(raw, compresslevel=6, mtime=0))
         return text
     except Exception as exc:  # offline / sheet temporarily unavailable
         if fallback and CACHE.exists():
@@ -88,11 +89,13 @@ def parse_money(value: str) -> int:
     return int(decimal.Decimal(cleaned).quantize(decimal.Decimal("1"), rounding=decimal.ROUND_HALF_UP))
 
 
-def canonical_area(raw: str) -> str:
+def canonical_area(raw: str, alias: dict[str, str] | None = None) -> str:
     raw = raw.strip()
     match = re.match(r"^(\d+)\.\s*(.+)$", raw)
     if not match:
-        return raw
+        # Baris baru kadang masuk tanpa nomor depan, mis. "Sunter" atau
+        # "daanmogot". Cocokkan ke bentuk bernomor yang sudah ada di sheet.
+        return (alias or {}).get(raw.lower(), raw)
     num, name = match.groups()
     name = name.strip()
     if name.lower() == "b302":
@@ -115,6 +118,18 @@ def build_payload(text: str) -> dict:
     """Turn raw sheet CSV into the compact dashboard payload."""
     rows = list(csv.DictReader(io.StringIO(text)))
 
+    # Area tanpa nomor depan ("Ciracas", "daanmogot", ...) harus tetap masuk
+    # ke kategori yang sama dengan versi bernomornya, kalau tidak sorting
+    # area akan gagal dan seluruh build berhenti.
+    area_alias: dict[str, str] = {}
+    for row in rows:
+        raw = row["Area"].strip()
+        if not re.match(r"^\d+\.\s*", raw):
+            continue
+        canon = canonical_area(raw)
+        area_alias[raw.lower()] = canon
+        area_alias[re.sub(r"^\d+\.\s*", "", raw).strip().lower()] = canon
+
     # --- normalise name variants before indexing -------------------------
     area_variants: collections.Counter[str] = collections.Counter()
     mami_variants: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
@@ -127,7 +142,7 @@ def build_payload(text: str) -> dict:
         value = parse_money(row["value terjual"])
         if value <= 0:
             continue
-        area = canonical_area(row["Area"])
+        area = canonical_area(row["Area"], area_alias)
         mami = row["Nama Mami Lezza"].strip()
         product = row["Nama barang"].strip()
         if not area or not mami or not product:
@@ -136,7 +151,11 @@ def build_payload(text: str) -> dict:
         mami_variants[mami.lower()][mami] += 1
         product_variants[product.lower()][product] += 1
 
-    areas = sorted(area_variants, key=lambda a: (int(a.split(".")[0]), a))
+    def area_key(name: str) -> tuple[int, str]:
+        m = re.match(r"^(\d+)\.", name)
+        return (int(m.group(1)) if m else 999, name)
+
+    areas = sorted(area_variants, key=area_key)
     mamis = sorted(pick_label(c) for c in mami_variants.values())
     products = sorted((pick_label(c) for c in product_variants.values()),
                       key=lambda p: (brand_of(p) != "Lezza", p.lower()))
@@ -189,7 +208,7 @@ def build_payload(text: str) -> dict:
         value = parse_money(row["value terjual"])
         if value <= 0:
             continue
-        area = canonical_area(row["Area"])
+        area = canonical_area(row["Area"], area_alias)
         mami = row["Nama Mami Lezza"].strip()
         product = row["Nama barang"].strip()
         if not area or not mami or not product:
