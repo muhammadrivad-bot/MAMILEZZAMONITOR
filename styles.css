@@ -168,6 +168,37 @@ select[disabled] { opacity: .45; cursor: not-allowed; }
 .btn-primary:hover { background: var(--accent-dark); }
 .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 
+/* Multi-select filter */
+.ms { position: relative; min-width: 0; }
+.ms-btn {
+  width: 100%; height: 44px; padding: 10px 36px 10px 12px;
+  border: 1px solid var(--border-2); border-radius: 10px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 13px;
+  text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238792a5' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.ms-btn:hover { border-color: #c7d0df; }
+.ms-btn:focus { outline: none; border-color: #9fbde5; box-shadow: 0 0 0 3px rgba(57, 121, 194, 0.12); }
+.ms.open .ms-btn { border-color: #9fbde5; box-shadow: 0 0 0 3px rgba(57, 121, 194, 0.12); }
+.ms-btn.has-value { color: #a83f2b; font-weight: 700; }
+.ms-panel {
+  display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+  background: #fff; border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow); z-index: 30; max-height: 280px; overflow: auto; padding: 6px;
+}
+.ms.open .ms-panel { display: block; }
+.ms-actions { display: flex; gap: 8px; padding: 6px 6px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.ms-act { border: 0; background: none; color: var(--blue); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 2px; }
+.ms-act:hover { text-decoration: underline; }
+.ms-opt {
+  display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 8px;
+  cursor: pointer; font-size: 13px; color: var(--ink); user-select: none;
+}
+.ms-opt:hover { background: #f6f8fb; }
+.ms-opt input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: 0 0 auto; }
+.ms-opt.checked { background: #fff8f7; color: #a83f2b; font-weight: 600; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .chips:empty { display: none; }
 .chip {

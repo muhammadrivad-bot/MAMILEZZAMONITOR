@@ -24,9 +24,10 @@
     footer: $('footer-meta'), tooltip: $('tooltip')
   };
 
-  const state = { month: '', brand: '', area: '', tenureAll: false, grandTotal: true };
+  const state = { month: [], brand: [], area: [], tenureAll: false, grandTotal: true };
   let DATA = null;
   let lastDataSignature = '';
+  const MS = {}; // multi-select instances
 
   const nf = new Intl.NumberFormat('id-ID');
   const fmt = (n) => nf.format(Math.round(n));
@@ -56,6 +57,81 @@
     return isNaN(d) ? String(iso) : d.toLocaleString('id-ID',
       { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
+
+  /* ------------------------------------------------------ multi-select */
+  function makeMultiSelect(key, options, placeholder) {
+    const root = el[key];
+    if (!root) return null;
+    root.innerHTML =
+      '<button type="button" class="ms-btn" aria-haspopup="listbox" aria-expanded="false"></button>' +
+      '<div class="ms-panel" role="listbox" aria-multiselectable="true"></div>';
+    const btn = root.querySelector('.ms-btn');
+    const panel = root.querySelector('.ms-panel');
+
+    function selected() { return state[key]; }
+    function label() {
+      const v = selected();
+      if (!v.length) return placeholder;
+      if (v.length === 1) {
+        const opt = options.find((o) => o.value === v[0]);
+        return opt ? opt.label : v[0];
+      }
+      return v.length + ' dipilih';
+    }
+    function render() {
+      btn.textContent = label();
+      btn.classList.toggle('has-value', selected().length > 0);
+      panel.innerHTML =
+        '<div class="ms-actions"><button type="button" class="ms-act" data-ms="all">Pilih semua</button>' +
+        '<button type="button" class="ms-act" data-ms="clear">Hapus</button></div>' +
+        options.map((o) => {
+          const checked = selected().includes(o.value);
+          return '<label class="ms-opt' + (checked ? ' checked' : '') + '">' +
+            '<input type="checkbox" value="' + esc(o.value) + '"' + (checked ? ' checked' : '') + '>' +
+            '<span>' + esc(o.label) + '</span></label>';
+        }).join('');
+      panel.querySelectorAll('input[type="checkbox"]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const val = inp.value;
+          const arr = selected();
+          const idx = arr.indexOf(val);
+          if (inp.checked && idx < 0) arr.push(val);
+          if (!inp.checked && idx >= 0) arr.splice(idx, 1);
+          // preserve option order
+          state[key] = options.filter((o) => arr.includes(o.value)).map((o) => o.value);
+          render();
+          syncControls();
+          renderAll();
+        });
+      });
+      panel.querySelector('[data-ms="all"]').addEventListener('click', (e) => {
+        e.preventDefault();
+        state[key] = options.map((o) => o.value);
+        render(); syncControls(); renderAll();
+      });
+      panel.querySelector('[data-ms="clear"]').addEventListener('click', (e) => {
+        e.preventDefault();
+        state[key] = [];
+        render(); syncControls(); renderAll();
+      });
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = root.classList.contains('open');
+      document.querySelectorAll('.ms.open').forEach((n) => { n.classList.remove('open'); const b=n.querySelector('.ms-btn'); if(b) b.setAttribute('aria-expanded','false'); });
+      if (!wasOpen) { root.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); render(); }
+    });
+    panel.addEventListener('click', (e) => e.stopPropagation());
+
+    const api = { render, setOptions(newOpts) { options = newOpts; render(); } };
+    render();
+    return api;
+  }
+
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.ms.open').forEach((n) => { n.classList.remove('open'); const b=n.querySelector('.ms-btn'); if(b) b.setAttribute('aria-expanded','false'); });
+  });
 
   /* ------------------------------------------------------------ tooltip */
   function moveTip(e) {
@@ -115,6 +191,8 @@
         });
       }
     }
+    if (MS.month) MS.month.setOptions(DATA.months.map((m, i) => ({ value: String(i), label: m.label })));
+    if (MS.area) MS.area.setOptions(DATA.areas.map((a, i) => ({ value: String(i), label: a })));
     syncControls();
     renderMeta();
     // generatedAt hanya berubah saat isi sheet berubah → grafik tidak berkedip.
@@ -144,9 +222,9 @@
 
   function filteredRows() {
     return DATA.sales.filter((r) =>
-      (!state.month || DATA.dateMonths[r[0]] === +state.month) &&
-      (!state.brand || DATA.productBrands[r[2]] === state.brand) &&
-      (!state.area || r[1] === +state.area));
+      (!state.month.length || state.month.includes(String(DATA.dateMonths[r[0]]))) &&
+      (!state.brand.length || state.brand.includes(DATA.productBrands[r[2]])) &&
+      (!state.area.length || state.area.includes(String(r[1]))));
   }
   function accumulate() {
     const rows = filteredRows();
@@ -215,12 +293,10 @@
 
   /* ------------------------------------------------------------ controls */
   function initControls() {
-    DATA.months.forEach((m, i) => el.month.appendChild(new Option(m.label, String(i))));
-    DATA.areas.forEach((a, i) => el.area.appendChild(new Option(a, String(i))));
+    MS.month = makeMultiSelect('month', DATA.months.map((m, i) => ({ value: String(i), label: m.label })), 'Semua Bulan');
+    MS.brand = makeMultiSelect('brand', [{ value: 'Lezza', label: 'Lezza' }, { value: 'Hanarose', label: 'Hanarose' }], 'Semua Brand');
+    MS.area = makeMultiSelect('area', DATA.areas.map((a, i) => ({ value: String(i), label: a })), 'Semua Area');
 
-    [['month', el.month], ['brand', el.brand], ['area', el.area]].forEach(([key, node]) => {
-      node.addEventListener('change', () => { state[key] = node.value; syncControls(); renderAll(); });
-    });
     syncHeatTotalButton();
     if (el.heatTotalBtn) el.heatTotalBtn.addEventListener('click', () => {
       state.grandTotal = !state.grandTotal;
@@ -228,7 +304,7 @@
       renderAll();
     });
     $('reset-btn').addEventListener('click', () => {
-      Object.assign(state, { month: '', brand: '', area: '' });
+      state.month = []; state.brand = []; state.area = [];
       syncControls(); renderAll();
     });
     el.refresh.addEventListener('click', async () => {
@@ -241,15 +317,19 @@
     $('source-link').href = DATA.meta.source;
   }
   function syncControls() {
-    el.month.value = state.month; el.brand.value = state.brand; el.area.value = state.area;
+    if (MS.month) MS.month.render();
+    if (MS.brand) MS.brand.render();
+    if (MS.area) MS.area.render();
     const chips = [];
-    if (state.month) chips.push(['month', 'Bulan: ' + DATA.months[+state.month].label]);
-    if (state.brand) chips.push(['brand', 'Brand: ' + state.brand]);
-    if (state.area) chips.push(['area', 'Area: ' + DATA.areas[+state.area]]);
-    el.chips.innerHTML = chips.map(([k, label]) =>
-      '<span class="chip">' + esc(label) + '<button type="button" data-clear="' + k + '">×</button></span>').join('');
+    state.month.forEach((v) => { const m = DATA.months[+v]; if (m) chips.push(['month', v, 'Bulan: ' + m.label]); });
+    state.brand.forEach((v) => chips.push(['brand', v, 'Brand: ' + v]));
+    state.area.forEach((v) => { const a = DATA.areas[+v]; if (a) chips.push(['area', v, 'Area: ' + a]); });
+    el.chips.innerHTML = chips.map(([k, v, label]) =>
+      '<span class="chip">' + esc(label) + '<button type="button" data-clear="' + k + '" data-value="' + esc(v) + '">×</button></span>').join('');
     el.chips.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => {
-      state[b.dataset.clear] = ''; syncControls(); renderAll();
+      const k = b.dataset.clear, val = b.dataset.value;
+      state[k] = (state[k] || []).filter((x) => x !== val);
+      syncControls(); renderAll();
     }));
   }
   function renderMeta() {
@@ -322,7 +402,10 @@
         tip: rp(x.value) + '<br>' + fmt(x.qty) + ' pcs · ' + fmt(x.count) + ' transaksi',
         click: true, data: ' data-area="' + x.key + '"' })).join('');
     el.ranking.querySelectorAll('[data-area]').forEach((n) => n.addEventListener('click', () => {
-      state.area = state.area === n.dataset.area ? '' : n.dataset.area;
+      const v = n.dataset.area;
+      const idx = state.area.indexOf(v);
+      if (idx >= 0) state.area.splice(idx, 1); else state.area.push(v);
+      state.area = DATA.areas.map((_, i) => String(i)).filter((s) => state.area.includes(s));
       syncControls(); renderAll();
     }));
   }
@@ -331,10 +414,14 @@
     if (!agg.rows.length) { el.heatmap.innerHTML = '<p class="empty-pie">Tidak ada data untuk filter ini.</p>'; return; }
     const activeMonths = DATA.months.filter((m, i) =>
       agg.byAreaMonth && Array.from(agg.byAreaMonth.keys()).some((k) => k.split('|')[1] === String(i)));
-    const months = state.month ? activeMonths.filter((m) => DATA.months.indexOf(m) === +state.month) : activeMonths;
+    const months = state.month.length
+      ? activeMonths.filter((m) => state.month.includes(String(DATA.months.indexOf(m))))
+      : activeMonths;
     let max = 0;
     agg.byAreaMonth.forEach((v) => { if (v.value > max) max = v.value; });
-    const areaList = state.area ? agg.byArea : agg.byArea.slice().sort((a, b) => a.key - b.key);
+    const areaList = state.area.length
+      ? agg.byArea.slice().filter((a) => state.area.includes(String(a.key))).sort((a, b) => a.key - b.key)
+      : agg.byArea.slice().sort((a, b) => a.key - b.key);
     let html = '<table class="heat-table"><thead><tr><th>Area</th>' +
       months.map((m) => '<th class="num">' + m.label + '</th>').join('') +
       '<th class="num">Total</th></tr></thead><tbody>';
@@ -406,12 +493,17 @@
   }
 
   function renderTrend(agg) {
-    const series = state.area ? [+state.area] : agg.byArea.slice(0, 4).map((x) => x.key);
+    const series = state.area.length
+      ? state.area.map((v) => +v).filter((k) => agg.byArea.some((x) => x.key === k))
+      : agg.byArea.slice(0, 4).map((x) => x.key);
     if (!series.length) { el.trend.innerHTML = '<p class="empty-pie">Tidak ada data untuk filter ini.</p>'; return; }
     const activeMonths = DATA.months.filter((m, i) =>
       series.some((a) => Array.from(agg.byAreaMonth.keys()).includes(a + '|' + i)));
-    const months = state.month ? activeMonths.filter((m) => DATA.months.indexOf(m) === +state.month) : activeMonths;
-    el.trendSub.textContent = state.area ? DATA.areas[+state.area] + ' — klik legenda untuk ganti area.'
+    const months = state.month.length
+      ? activeMonths.filter((m) => state.month.includes(String(DATA.months.indexOf(m))))
+      : activeMonths;
+    el.trendSub.textContent = state.area.length
+      ? (state.area.length === 1 ? DATA.areas[+state.area[0]] : state.area.length + ' area terpilih') + ' — klik legenda untuk tambah/hapus area.'
       : '4 area dengan omzet terbesar — klik legenda untuk fokus.';
     if (!months.length) { el.trend.innerHTML = '<p class="empty-pie">Tidak ada data untuk filter ini.</p>'; return; }
 
@@ -454,13 +546,22 @@
       AREA_COLORS[a % AREA_COLORS.length] + '"></span>' + esc(DATA.areas[a]) + '</span>').join('') + '</div>';
     el.trend.innerHTML = svg;
     el.trend.querySelectorAll('[data-legend-area]').forEach((n) => n.addEventListener('click', () => {
-      state.area = state.area === n.dataset.legendArea ? '' : n.dataset.legendArea;
+      const v = n.dataset.legendArea;
+      const idx = state.area.indexOf(v);
+      if (idx >= 0) state.area.splice(idx, 1); else state.area.push(v);
+      state.area = DATA.areas.map((_, i) => String(i)).filter((s) => state.area.includes(s));
       syncControls(); renderAll();
     }));
   }
 
+  function scopeLabel() {
+    if (!state.area.length) return 'Semua Area';
+    if (state.area.length === 1) return DATA.areas[+state.area[0]];
+    return state.area.length + ' area terpilih';
+  }
+
   function renderBrand(agg) {
-    const scope = state.area ? DATA.areas[+state.area] : 'Semua Area';
+    const scope = scopeLabel();
     el.brandSub.textContent = 'Perbandingan Lezza dan Hanarose — ' + scope + '.';
     const vals = { Lezza: { value: 0, qty: 0, count: 0 }, Hanarose: { value: 0, qty: 0, count: 0 } };
     agg.rows.forEach((r) => {
@@ -481,13 +582,16 @@
       '<span class="brand-legend-value">' + shortRp(vals[b].value) + '</span></div>').join('');
     el.brandChart.innerHTML = donut(items, 176, 24, center) + '<div class="brand-legend">' + legend + '</div>';
     el.brandChart.querySelectorAll('[data-brand]').forEach((n) => n.addEventListener('click', () => {
-      state.brand = state.brand === n.dataset.brand ? '' : n.dataset.brand;
+      const v = n.dataset.brand;
+      const idx = state.brand.indexOf(v);
+      if (idx >= 0) state.brand.splice(idx, 1); else state.brand.push(v);
+      state.brand = ['Lezza', 'Hanarose'].filter((b) => state.brand.includes(b));
       syncControls(); renderAll();
     }));
   }
 
   function renderTopLists(agg) {
-    const scope = state.area ? DATA.areas[+state.area] : 'Semua Area';
+    const scope = scopeLabel();
     el.productTitle.textContent = 'Top Nama Barang';
     el.productSub.textContent = 'Produk dengan omzet tertinggi — ' + scope + '.';
     el.mamiTitle.textContent = 'Top Mami Lezza';
@@ -522,7 +626,7 @@
     const ids = agg.byMami.map((x) => x.key).filter((i) => t.has(i))
       .sort((a, b) => t.get(b).days - t.get(a).days || t.get(a).first.localeCompare(t.get(b).first));
 
-    const scope = state.area ? DATA.areas[+state.area] : 'Semua Area';
+    const scope = scopeLabel();
     el.tenureSub.textContent = 'Mami aktif pada filter ini (' + scope + ') — diurutkan dari yang paling lama bergabung.';
     if (!ids.length) {
       el.tenureSummary.textContent = '';

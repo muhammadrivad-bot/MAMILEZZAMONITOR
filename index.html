@@ -35,15 +35,13 @@
 
     <section class="panel filter-panel" aria-label="Filter omzet area">
       <div class="panel-head filter-head">
-        <div><h2>Filter Data</h2><p id="filter-note">Bulan dan Brand memengaruhi seluruh tampilan. Klik area pada grafik untuk memilih.</p></div>
+        <div><h2>Filter Data</h2><p id="filter-note">Pilih satu atau lebih kategori. Klik area/grafik untuk memilih cepat.</p></div>
         <button type="button" id="reset-btn" class="btn btn-ghost">↺ Reset semua</button>
       </div>
       <div class="filter-grid filter-grid-3">
-        <label class="field"><span>Bulan <em>(mm-jual)</em></span><select id="month-filter"><option value="">Semua Bulan</option></select></label>
-        <label class="field"><span>Brand Nama Barang</span><select id="brand-filter">
-          <option value="">Semua Brand</option><option value="Lezza">Lezza</option><option value="Hanarose">Hanarose</option>
-        </select></label>
-        <label class="field"><span>Area</span><select id="area-filter"><option value="">Semua Area</option></select></label>
+        <div class="field"><span>Bulan <em>(mm-jual)</em></span><div id="month-filter" class="ms" data-placeholder="Semua Bulan"></div></div>
+        <div class="field"><span>Brand Nama Barang</span><div id="brand-filter" class="ms" data-placeholder="Semua Brand"></div></div>
+        <div class="field"><span>Area</span><div id="area-filter" class="ms" data-placeholder="Semua Area"></div></div>
       </div>
       <div id="active-chips" class="chips"></div>
     </section>
